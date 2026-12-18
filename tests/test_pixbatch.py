@@ -246,3 +246,71 @@ def test_module_entry_point(tmp_path):
     )
     assert proc.returncode == 0
     assert json.loads(proc.stdout)["width"] == 10
+
+def test_convert_same_path_keeps_original(tmp_path, capsys):
+    src = make_image(tmp_path / "source.png")
+    original = src.read_bytes()
+    assert main(["convert", str(src), str(src), "--format", "jpeg"]) == 1
+    assert "output must differ from input" in capsys.readouterr().err
+    assert src.read_bytes() == original
+
+
+def test_glob_collision_checks_every_output_before_writing(tmp_path, capsys):
+    inputs = tmp_path / "inputs"
+    inputs.mkdir()
+    files = [make_image(inputs / name) for name in
+             ("first.png", "sample.jpg", "sample.png")]
+    before = [path.read_bytes() for path in files]
+    out = tmp_path / "out"
+    job = _write_job(tmp_path, [
+        {"op": "convert", "input": str(inputs / "*"), "output": str(out),
+         "params": {"format": "webp"}},
+    ])
+    assert main(["batch", str(job)]) == 1
+    assert "multiple inputs map to output" in capsys.readouterr().err
+    assert not out.exists()
+    assert [path.read_bytes() for path in files] == before
+
+
+def test_glob_cannot_write_over_another_input(tmp_path, capsys):
+    src = make_image(tmp_path / "source.jpg")
+    other = make_image(tmp_path / "source.webp")
+    before = [p.read_bytes() for p in (src, other)]
+    job = _write_job(tmp_path, [
+        {"op": "convert", "input": str(tmp_path / "source.*"),
+         "output": str(tmp_path), "params": {"format": "webp"}},
+    ])
+    assert main(["batch", str(job)]) == 1
+    assert "output overlaps a batch input" in capsys.readouterr().err
+    assert [p.read_bytes() for p in (src, other)] == before
+
+
+def test_batch_can_read_a_previous_step_output(tmp_path):
+    src = make_image(tmp_path / "source.png")
+    intermediate = tmp_path / "intermediate.jpg"
+    output = tmp_path / "thumb.png"
+    job = _write_job(tmp_path, [
+        {"op": "convert", "input": str(src), "output": str(intermediate)},
+        {"op": "thumb", "input": str(intermediate), "output": str(output),
+         "params": {"size": 16}},
+    ])
+    assert main(["batch", str(job)]) == 0
+    assert open_size(output) == (16, 16)
+
+
+def test_failed_encode_keeps_distinct_existing_output(tmp_path, monkeypatch):
+    src = make_image(tmp_path / "source.png", size=(20, 20))
+    out = make_image(tmp_path / "existing.png", size=(10, 10))
+    original = out.read_bytes()
+
+    def fail_after_write(self, stream, **_kwargs):
+        stream.write(b"incomplete")
+        raise OSError("test encoder failure")
+
+    with monkeypatch.context() as m:
+        m.setattr(Image.Image, "save", fail_after_write)
+        assert main(["convert", str(src), str(out)]) == 1
+    assert out.read_bytes() == original
+    assert not list(tmp_path.glob(".pixbatch-*"))
+    assert main(["convert", str(src), str(out)]) == 0
+    assert open_size(out) == (20, 20)

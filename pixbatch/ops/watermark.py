@@ -70,4 +70,7 @@ def run(input_path: str, output_path: str, params: dict) -> None:
         params.get("opacity", 128),
         params.get("size", 24),
     )
-    save_image(out, output_path, params.get("format"), params.get("quality"))
+    save_image(
+        out, output_path, params.get("format"), params.get("quality"),
+        source=input_path,
+    )

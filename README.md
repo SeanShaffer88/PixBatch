@@ -104,7 +104,9 @@ the same names as the command-line flags (`width`, `height`, `fit`,
   that tell the truth, one line per finished file in batch mode.
 - **Non-destructive.** PixBatch never edits a file in place. Output is
   always written to the separate output path you name; your input file is
-  only ever read.
+  only ever read. A distinct existing output can be replaced. A glob step
+  rejects overlapping inputs or duplicate output paths before it writes.
+  Earlier steps in the same job can still supply inputs to later steps.
 
 ## License
 

@@ -6,6 +6,8 @@ RGBA/palette flattening for JPEG, and explicit-format-over-extension.
 
 from __future__ import annotations
 
+import os
+import tempfile
 from pathlib import Path
 
 from PIL import Image, ImageOps
@@ -91,17 +93,36 @@ def flatten_on_white(img: Image.Image) -> Image.Image:
     return img
 
 
+def check_separate_output(source: Path, output: Path) -> None:
+    """Refuse an output that resolves to the input, including file aliases."""
+    try:
+        same = source.resolve() == output.resolve()
+        if not same:
+            try:
+                same = source.samefile(output)
+            except FileNotFoundError:
+                pass
+        if same:
+            raise PixBatchError(f"output must differ from input: {output}")
+        if output.is_symlink():
+            raise PixBatchError(f"output must not be a symbolic link: {output}")
+    except (OSError, RuntimeError) as exc:
+        raise PixBatchError(f"cannot check output path {output}: {exc}") from exc
+
+
 def save_image(
     img: Image.Image,
     output: str | Path,
     fmt: str | None = None,
     quality: int | None = None,
+    *,
+    source: str | Path,
 ) -> Path:
     """Save img to output, creating parent folders. Returns the path."""
     out = Path(output)
     pil_format = resolve_format(out, fmt)
-    if out.parent != Path(""):
-        out.parent.mkdir(parents=True, exist_ok=True)
+    src = Path(source)
+    check_separate_output(src, out)
     to_save = img
     if pil_format == "JPEG":
         to_save = flatten_on_white(img)
@@ -110,8 +131,22 @@ def save_image(
     params: dict = {}
     if quality is not None and pil_format in ("JPEG", "WEBP"):
         params["quality"] = quality
+    temp_path = None
     try:
-        to_save.save(out, format=pil_format, **params)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(
+            mode="wb", dir=out.parent, prefix=".pixbatch-", suffix=".tmp",
+            delete=False,
+        ) as temp:
+            temp_path = Path(temp.name)
+            to_save.save(temp, format=pil_format, **params)
+        check_separate_output(src, out)
+        os.replace(temp_path, out)
+    except PixBatchError:
+        raise
     except Exception as exc:
         raise PixBatchError(f"cannot write image {out}: {exc}") from exc
+    finally:
+        if temp_path is not None:
+            temp_path.unlink(missing_ok=True)
     return out

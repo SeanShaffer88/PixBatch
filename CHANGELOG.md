@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+- Block image outputs that would overwrite a source file.
+- Check glob destinations for collisions before writing any files in that step.
+
 ## [1.0.0] - 2026-12-17
 
 ### Added
