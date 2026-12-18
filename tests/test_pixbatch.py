@@ -1,6 +1,7 @@
 """End-to-end tests for the PixBatch CLI. Images are made with Pillow."""
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -239,7 +240,7 @@ def test_quiet_suppresses_line(tmp_path, capsys):
 
 def test_module_entry_point(tmp_path):
     src = make_image(tmp_path / "in.png", size=(10, 10))
-    env = {"PYTHONPATH": str(ROOT), "PATH": "/usr/bin:/bin"}
+    env = {**os.environ, "PYTHONPATH": str(ROOT)}
     proc = subprocess.run(
         [sys.executable, "-m", "pixbatch", "info", str(src)],
         capture_output=True, text=True, env=env, cwd=ROOT,
@@ -314,3 +315,29 @@ def test_failed_encode_keeps_distinct_existing_output(tmp_path, monkeypatch):
     assert not list(tmp_path.glob(".pixbatch-*"))
     assert main(["convert", str(src), str(out)]) == 0
     assert open_size(out) == (20, 20)
+
+
+def test_output_alias_is_rejected(tmp_path, capsys):
+    src = make_image(tmp_path / "original.png")
+    alias = tmp_path / "alias.png"
+    try:
+        alias.hardlink_to(src)
+    except OSError as exc:
+        pytest.skip(f"hard links are not supported here: {exc}")
+    original = src.read_bytes()
+    assert main(["convert", str(src), str(alias), "--format", "jpeg"]) == 1
+    assert "output must differ" in capsys.readouterr().err
+    assert src.samefile(alias)
+    assert src.read_bytes() == original
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows path case check")
+def test_output_case_variant_keeps_original(tmp_path, capsys):
+    src = make_image(tmp_path / "Mixed.png")
+    variant = src.with_name("mixed.png")
+    if not variant.exists():
+        pytest.skip("test directory is case-sensitive")
+    original = src.read_bytes()
+    assert main(["convert", str(src), str(variant), "--format", "jpeg"]) == 1
+    assert "output must differ" in capsys.readouterr().err
+    assert src.read_bytes() == original

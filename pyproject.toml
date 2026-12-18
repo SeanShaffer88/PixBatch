@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "PixBatch"
-version = "1.0.0"
+version = "1.0.1"
 description = "A small, fast, CLI-first batch image engine: resize, crop, convert, watermark, thumbnails."
 readme = "README.md"
 license = { text = "MIT" }
