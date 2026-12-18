@@ -2,6 +2,28 @@
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-18
+
+### Added
+-
+
+### Changed
+- Check the release version and changelog before packaging.
+
+### Deprecated
+-
+
+### Removed
+-
+
+### Fixed
+- Block image outputs that would overwrite a source file.
+- Check glob destinations for collisions before writing any files in that step.
+- Keep an existing output if image encoding fails.
+
+### Security
+-
+
 ## [1.0.0] - 2026-12-17
 
 ### Added

@@ -15,7 +15,7 @@ import json
 from pathlib import Path
 
 from ..errors import PixBatchError
-from ..imaging import FORMAT_TO_EXT, NAME_TO_FORMAT
+from ..imaging import FORMAT_TO_EXT, check_separate_output, resolve_format
 from . import convert, crop, info, resize, thumb, watermark
 
 OPS = {
@@ -45,12 +45,33 @@ def _run_step(step: dict, quiet: bool) -> None:
         if "output" not in step:
             raise PixBatchError(f"glob step for op {op} has no output directory")
         out_dir = Path(step["output"])
+        plan = []
+        outputs = set()
+        source_paths = {Path(f).resolve() for f in files}
+        source_ids = {(st.st_dev, st.st_ino) for st in (Path(f).stat() for f in files)}
         for f in files:
             name = Path(f).name
             if op == "convert" and params.get("format"):
-                pil_fmt = NAME_TO_FORMAT[params["format"].lower()]
+                pil_fmt = resolve_format(name, params["format"])
                 name = str(Path(name).with_suffix(FORMAT_TO_EXT[pil_fmt]))
             out = out_dir / name
+            if op != "info":
+                check_separate_output(Path(f), out)
+                key = out.resolve()
+                if key in outputs:
+                    raise PixBatchError(f"multiple inputs map to output: {out}")
+                if key in source_paths:
+                    raise PixBatchError(f"output overlaps a batch input: {out}")
+                try:
+                    st = out.stat()
+                except FileNotFoundError:
+                    pass
+                else:
+                    if (st.st_dev, st.st_ino) in source_ids:
+                        raise PixBatchError(f"output overlaps a batch input: {out}")
+                outputs.add(key)
+            plan.append((f, out))
+        for f, out in plan:
             OPS[op](f, str(out), params)
             if not quiet:
                 print(f"{f} -> {out}")

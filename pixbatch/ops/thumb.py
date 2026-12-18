@@ -25,4 +25,7 @@ def do_thumb(img: Image.Image, size: int) -> Image.Image:
 def run(input_path: str, output_path: str, params: dict) -> None:
     img = load_image(input_path)
     out = do_thumb(img, params.get("size", 256))
-    save_image(out, output_path, params.get("format"), params.get("quality"))
+    save_image(
+        out, output_path, params.get("format"), params.get("quality"),
+        source=input_path,
+    )

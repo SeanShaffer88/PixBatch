@@ -63,4 +63,7 @@ def run(input_path: str, output_path: str, params: dict) -> None:
         params.get("fit", "contain"),
         params.get("keep_aspect", True),
     )
-    save_image(out, output_path, params.get("format"), params.get("quality"))
+    save_image(
+        out, output_path, params.get("format"), params.get("quality"),
+        source=input_path,
+    )
