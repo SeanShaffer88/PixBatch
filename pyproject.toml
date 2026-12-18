@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "PixBatch"
+version = "1.0.0"
+description = "A small, fast, CLI-first batch image engine: resize, crop, convert, watermark, thumbnails."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Sean Shaffer" }]
+requires-python = ">=3.10"
+dependencies = ["Pillow>=10.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+pixbatch = "pixbatch.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["pixbatch*"]
